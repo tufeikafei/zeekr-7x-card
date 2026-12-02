@@ -2,6 +2,8 @@
 
 一个用于 Home Assistant 的极氪 7X 交互式 3D 车控卡片。当前整理版本为 **v2.95.0**，附带官网 Laya 运行资源，卡片运行时不依赖极氪 CDN。
 
+![ZEEKR 7X 3D view](docs/images/zeekr-7x-3d-view.png)
+
 ## 功能
 
 - 默认正顶视图，车头朝上；拖动后切换为可旋转的 3D 视角。
