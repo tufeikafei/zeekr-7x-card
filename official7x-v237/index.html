@@ -1,0 +1,524 @@
+<html>
+
+<head>
+    <title>LayaProject3</title>
+    <meta charset='utf-8' />
+    <meta name='renderer' content='webkit' />
+    <meta name='viewport'
+        content='width=device-width,initial-scale=1.0,minimum-scale=1.0,maximum-scale=1.0,user-scalable=no,viewport-fit=cover' />
+    <meta name='apple-mobile-web-app-capable' content='yes' />
+    <meta name='full-screen' content='true' />
+    <meta name='x5-fullscreen' content='true' />
+    <meta name='360-fullscreen' content='true' />
+    <meta http-equiv='expires' content='0' />
+    <meta http-equiv='X-UA-Compatible' content='IE=edge,chrome=1' />
+    <meta http-equiv='expires' content='0' />
+    <meta http-equiv='Cache-Control' content='no-siteapp' />
+</head>
+
+<body style="margin: 0;background-color: #101827;color: #fff;">
+    <!-- vConsole 移动端调试工具 -->
+    <!-- <script src="https://cdn.jsdelivr.net/npm/vconsole@3.15.1/dist/vconsole.min.js"></script>
+    <style>
+        /* vConsole按钮位置：左上角偏下100像素 */
+        .vc-switch {
+            left: 10px !important;
+            top: 260px !important;
+            right: auto !important;
+            bottom: auto !important;
+            z-index: 999999999 !important; /* 确保在最上层，不被splash遮挡 */
+        }
+    </style>
+    <script>
+        // 初始化vConsole
+        window.vConsole = new VConsole({
+            defaultPlugins: ['system', 'network', 'element', 'storage'], // 默认开启的面板
+            maxLogNumber: 5000, // 最大日志条数
+            onReady: function() {
+                window.uploadLog && window.uploadLog('vConsole调试面板初始化完成');
+            }
+        });
+        // 全局错误也输出到vConsole
+        window.addEventListener('error', function(e) {
+            console.error('全局捕获错误:', e.message, e.filename, e.lineno, e.colno, e.error);
+        });
+    </script> -->
+    <script type="text/javascript">
+        window.uploadLog = function(text) {
+            // console.log("本地上传日志:", text);
+            // var now = new Date();
+            // var logData = {
+            //     deviceId: window.userModel || 'Iphone',
+            //     deviceInfo: window.userMobile || '',
+            //     triggerTime: now.getFullYear() + "-"
+            //         + ("0" + (now.getMonth() + 1)).slice(-2) + "-"
+            //         + ("0" + now.getDate()).slice(-2) + "-"
+            //         + ("0" + now.getHours()).slice(-2) + ":"
+            //         + ("0" + now.getMinutes()).slice(-2) + ":"
+            //         + ("0" + now.getSeconds()).slice(-2) + "."
+            //         + ("00" + now.getMilliseconds()).slice(-3),
+            //     text: text
+            // };
+            // fetch("https://api-gw-toc-test.lkhaowu.com/zeekrlife-mp-alarm/open/v1/toc/app/bizlog/unity3d/add", {
+            //     method: "POST",
+            //     headers: { "Content-Type": "application/json" },
+            //     body: JSON.stringify(logData)
+            // }).catch(function(e) { console.warn("日志上报失败:", e); });
+        };
+
+        // 宽高比大于0.7(偏横屏/宽屏)时不显示loading车图
+        window._carRatioHide = function() {
+            var ratio = window.innerWidth / window.innerHeight;
+            return ratio > 0.7;
+        };
+
+        var receive = function(str)
+        {
+            window.uploadLog("_loadingHidden:" + (window._loadingHidden || false) + " 接收到前置数据:" + str);
+            let j = JSON.parse(str);
+            if(j.hasOwnProperty("carAppearence"))
+            {
+                let url = j.carAppearence.carUrl;
+                window.uploadLog("carUrl:" + url);
+                if(url && url != "")
+                {
+                    url = url.replace("/showcar/vehicle/", "/frontend/unity/laya/imgSnc/vehicle/");
+                    var appearenceChanged = (window._lastAppearenceCodes !== url);
+                    if(window._loadingHidden && !appearenceChanged) return;
+                    window._lastAppearenceCodes = url;
+                    window._carAppearenceReceived = true;
+                    window.uploadLog("执行carAppearence codes:" + url + " 变化:" + appearenceChanged);
+                    if(!window._loadingHidden)
+                    {
+                        var overlayA = document.getElementById('__loading_overlay__');
+                        var bgA = document.getElementById('__loading_bg__');
+                        var bgANotShown = !bgA || !bgA.style.backgroundImage || bgA.style.backgroundImage.indexOf('bg.png') === -1;
+                        if(bgANotShown)
+                        {
+                            if(overlayA) { overlayA.style.display = 'block'; overlayA.style.opacity = '1'; }
+                            if(bgA)
+                            {
+                                bgA.style.backgroundImage = "url('assets/loading/bg.png')";
+                                var _tmpBgA = new Image();
+                                _tmpBgA.onload = function() {
+                                    var carImgPos = document.getElementById('__loading_car__');
+                                    var imgW = _tmpBgA.naturalWidth;
+                                    var imgH = _tmpBgA.naturalHeight;
+                                    var cW = window.innerWidth;
+                                    var cH = window.innerHeight;
+                                    var scale = Math.max(cW / imgW, cH / imgH);
+                                    var renderedH = imgH * scale;
+                                    var offsetTopBg = Math.max(0, (renderedH - cH) / 2);
+                        // 以A机型(innerWidth=426,innerHeight=852,carTop=157.3)为基准锚定比例
+                        var refRenderedH = imgH * (426 / imgW);
+                        var refOffsetTop = Math.max(0, (refRenderedH - 852) / 2);
+                        var fraction = (189 + refOffsetTop) / refRenderedH;
+                                    var carTop = Math.round(fraction * renderedH - offsetTopBg);
+                                    window._carBgTopReady = true;
+                                    if(carImgPos) {
+                                        carImgPos.style.top = carTop + 'px';
+                                        if(window._carRatioHide()) {
+                                            carImgPos.style.display = 'none';
+                                            window.uploadLog("ratio>0.7 不显示carImg ratio:" + (window.innerWidth / window.innerHeight));
+                                        } else if(carImgPos.complete && carImgPos.naturalWidth > 0) {
+                                            carImgPos.style.display = '';
+                                            carImgPos.style.visibility = 'visible';
+                                        }
+                                        window.uploadLog("carImgPos.complete:" + carImgPos.complete + " carImgPos.naturalWidth:" + carImgPos.naturalWidth);
+                                    }
+                                    window.uploadLog("carAppearence bg cover计算: renderedH:" + renderedH.toFixed(1) + " offsetTopBg:" + offsetTopBg.toFixed(1) + " fraction:" + fraction.toFixed(4) + " carTop:" + carTop + " innerW:" + cW + " innerH:" + cH);
+
+                                    if(window.Android && window.Android.laya3dCallNativeMethod)
+                                    {
+                                        //通知Android端 初始化完了
+                                        setTimeout(() => {
+                                            let payload = {"code":200, "messageName":"bgClear"};
+                                            window.Android.laya3dCallNativeMethod(JSON.stringify(payload));
+                                        }, 400);
+                                    }
+                                    else if(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.laya3dCallNativeMethod)
+                                    {
+                                        // setTimeout(() => {
+                                        //     let payload = {"code":200, "messageName":"bgClear"};
+                                        //     window.webkit.messageHandlers.laya3dCallNativeMethod.postMessage(payload);
+                                        // }, 200);
+                                        let payload = {"code":200, "messageName":"bgClear"};
+                                            window.webkit.messageHandlers.laya3dCallNativeMethod.postMessage(payload);
+                                    }
+                                    else if(window.D3JSBridge && window.D3JSBridge.laya3dCallNativeMethod) 
+                                    {
+                                        window.uploadLog("调用D3JSBridge.laya3dCallNativeMethod bgClear");
+                                        window.D3JSBridge.laya3dCallNativeMethod("bgClear");
+                                    }
+                                };
+                                _tmpBgA.src = 'assets/loading/bg.png';
+                            }
+                        }
+                    }
+                    var tmpImg = new Image();
+                        tmpImg.onload = function()
+                        {
+                            var carImg = document.getElementById('__loading_car__');
+                            if(carImg)
+                            {
+                                carImg.style.display = 'none';  // 使用 display:none 完全隐藏，避免 iOS 闪烁破损图标
+                                carImg.onload = function() {
+                                    window.uploadLog("carAppearence carImg加载成功 src:" + carImg.src);
+                                    if(window._carBgTopReady && !window._carRatioHide()) {
+                                        requestAnimationFrame(function() {
+                                            carImg.style.display = '';
+                                            carImg.style.visibility = 'visible';
+                                        });
+                                    }
+                                };
+                                carImg.onerror = function() {
+                                    window.uploadLog("carAppearence carImg加载失败 src:" + carImg.src);
+                                    carImg.style.display = 'none';
+                                };
+                                carImg.src = url;
+                                // 若背景已就绪且图片已在缓存中同步完成
+                                if(carImg.complete && carImg.naturalWidth > 0 && window._carBgTopReady && !window._carRatioHide()) {
+                                    requestAnimationFrame(function() {
+                                        carImg.style.display = '';
+                                        carImg.style.visibility = 'visible';
+                                    });
+                                }
+                                else
+                                {
+                                    window.uploadLog("carAppearence carImg加载中 src:" + carImg.src + " complete:" + carImg.complete + " naturalWidth:" + carImg.naturalWidth + " _carBgTopReady:" + window._carBgTopReady);
+                                }
+                            }
+                        };
+                    window.appearenceCartype = j.cartype;
+                    tmpImg.src = url;
+                }
+            } // end else (productList非空)
+            if(j.hasOwnProperty("cartype"))
+            {
+                var newCartype = j.cartype;
+                //现在代码有问题 收到cartype要调用carTypeSwitch
+                var cartypeChanged = (window._lastCartype !== newCartype);
+                if(window._loadingHidden && !cartypeChanged) return;
+                window._lastCartype = newCartype;
+                window.uploadLog("执行车型:" + newCartype + " 变化:" + cartypeChanged);
+                var overlay = document.getElementById('__loading_overlay__');
+                if(overlay) { 
+                    overlay.style.display = 'block'; 
+                    overlay.style.opacity = '1';
+                    overlay.style.transition = 'none';  // 移除过渡效果
+                }
+                var carImgPos = document.getElementById('__loading_car__');
+                var bg = document.getElementById('__loading_bg__');
+                var bgAlreadyShown = bg && bg.style.backgroundImage && bg.style.backgroundImage.indexOf('bg.png') !== -1;
+                if(bg && !bgAlreadyShown) 
+                { 
+                    bg.style.backgroundImage = "url('assets/loading/bg.png')";
+                    var _tmpBg = new Image();
+                    _tmpBg.onload = function() {
+                        var imgW = _tmpBg.naturalWidth;
+                        var imgH = _tmpBg.naturalHeight;
+                        var cW = window.innerWidth;
+                        var cH = window.innerHeight;
+                        var scale = Math.max(cW / imgW, cH / imgH);
+                        var renderedH = imgH * scale;
+                        var offsetTopBg = Math.max(0, (renderedH - cH) / 2);
+                        // 以A机型(innerWidth=426,innerHeight=852,carTop=157.3)为基准锚定比例
+                        var refRenderedH = imgH * (426 / imgW);
+                        var refOffsetTop = Math.max(0, (refRenderedH - 852) / 2);
+                        var fraction = (189 + refOffsetTop) / refRenderedH;
+
+
+                        // var offsetTopBg = Math.max(0, (renderedH - cH) / 2);
+                        //             var refRenderedH = imgH * (354 / imgW);
+                        //             var refOffsetTop = Math.max(0, (refRenderedH - 708) / 2);
+                        //             var fraction = (145 + refOffsetTop) / refRenderedH;
+
+                        var carTop = Math.round(fraction * renderedH - offsetTopBg);
+                        window._carBgTopReady = true;
+                        if(carImgPos) {
+                            carImgPos.style.top = carTop + 'px';
+                            if(window._carRatioHide()) {
+                                carImgPos.style.display = 'none';
+                                window.uploadLog("ratio>0.7 不显示carImg ratio:" + (window.innerWidth / window.innerHeight));
+                            } else if(carImgPos.complete && carImgPos.naturalWidth > 0) {
+                                carImgPos.style.display = '';
+                                carImgPos.style.visibility = 'visible';
+                            }
+                        }
+                        window.uploadLog("bg cover计算: renderedH:" + renderedH.toFixed(1) + " offsetTopBg:" + offsetTopBg.toFixed(1) + " fraction:" + fraction.toFixed(4) + " carTop:" + carTop + " innerW:" + cW + " innerH:" + cH);
+
+                        if(window.Android && window.Android.laya3dCallNativeMethod)
+                        {
+                            //通知Android端 初始化完了
+                            setTimeout(() => {
+                                let payload = {"code":200, "messageName":"bgClear"};
+                                window.Android.laya3dCallNativeMethod(JSON.stringify(payload));
+                            }, 400);
+                        }
+                        else if(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.laya3dCallNativeMethod)
+                        {
+                            // setTimeout(() => {
+                            //     let payload = {"code":200, "messageName":"bgClear"};
+                            //     window.webkit.messageHandlers.laya3dCallNativeMethod.postMessage(payload);
+                            // }, 200);
+                            let payload = {"code":200, "messageName":"bgClear"};
+                                window.webkit.messageHandlers.laya3dCallNativeMethod.postMessage(payload);
+                        }
+                        else if(window.D3JSBridge && window.D3JSBridge.laya3dCallNativeMethod) 
+                        {
+                            window.uploadLog("调用D3JSBridge.laya3dCallNativeMethod bgClear");
+                            window.D3JSBridge.laya3dCallNativeMethod("bgClear");
+                        }
+                    };
+                    _tmpBg.src = 'assets/loading/bg.png';
+                }
+                if(!window._carAppearenceReceived || window.appearenceCartype != newCartype)
+                {
+                    var carImg = document.getElementById('__loading_car__');
+                    if(carImg)
+                    {
+                        var carSrc = 'assets/loading/' + newCartype + '.png';
+                        if(window._lastCarImgSrc === carSrc) {
+                            // 已在加载同一张图，无需重复触发
+                        } else {
+                        window._lastCarImgSrc = carSrc;
+                        carImg.style.display = 'none';  // 使用 display:none 完全隐藏，避免 iOS 闪烁破损图标
+                        var tempCarImg = new Image();
+                        tempCarImg.onload = function() {
+                            // 加载成功后再检查两个条件：1.carAppearence未加载 2.cartype未改变
+                            if(window.appearenceCartype != newCartype) {
+                                carImg.src = tempCarImg.src;
+                                window.uploadLog("carImg加载成功 src:" + carImg.src + " cartype:" + newCartype);
+                                if((bgAlreadyShown || window._carBgTopReady) && !window._carRatioHide())
+                                {
+                                    // 延迟一帧确保图片已渲染
+                                    requestAnimationFrame(function() {
+                                        carImg.style.display = '';
+                                        carImg.style.visibility = 'visible';
+                                    });
+                                    window.uploadLog("carImg显示 src:" + carImg.src);
+                                }
+                                else
+                                {
+                                    window.uploadLog(bgAlreadyShown + " " + window._carBgTopReady + " " + "carImg加载成功但不显示");
+                                }
+                            } else {
+                                var reason = window._carAppearenceReceived ? "carAppearenceReceived已为true" : "cartype已改变";
+                                window.uploadLog("carImg加载完成但不显示 原因:" + reason + " src:" + tempCarImg.src);
+                            }
+                        };
+                        tempCarImg.onerror = function() {
+                            if(window._lastCartype === newCartype) {
+                                window.uploadLog("carImg加载失败 src:" + carSrc);
+                                carImg.style.display = 'none';
+                            }
+                        };
+                        tempCarImg.src = carSrc;
+                        } 
+                    }
+                }
+            }
+        }
+        window.laya3dCallJSMethodLoading = receive;
+
+        window.laya3dCallJSMethodColor = function(str) 
+        {
+            var userInfo = str.split("-");
+            if(userInfo.length >= 2)
+            {
+                var bgColor = userInfo[0];
+                var userInfo1 = userInfo[1];
+                var userJson = JSON.parse(userInfo1);
+                if(bgColor.indexOf("#") != -1)
+                {
+                    console.log("颜色:" + bgColor);
+                    window.bgColor = bgColor;
+                    document.body.style.backgroundColor = bgColor;
+                }
+                if(userJson && userJson.userInfo)
+                {
+                    console.log("用户信息:" + userInfo1);
+                    window.userOpen = 1;
+                    window.userModel = userJson.userInfo.model;
+                    window.userMobile = userJson.userInfo.mobile;
+                    window.userVersion = userJson.userInfo.version;
+                    window.userEnv = userJson.userInfo.appEnvironment;
+                    console.log("设备型号:" + window.userModel + " " + "系统版本:" + window.userVersion);
+                }
+            }
+        }
+        function getUrlParameter(url) {
+            const name = 'backgroundColor';
+            const regex = new RegExp('[\\?&]' + name + '=#([^&]*)');
+            const results = regex.exec(url);
+            
+            if (results && results[1]) 
+            {
+                return results[1]; 
+            }
+            return '';
+        } 
+        var backgroundColor = getUrlParameter(window.location.href);
+        if (backgroundColor) 
+        {
+            var bgColor = '#' + backgroundColor;
+            window.bgColor = bgColor
+            document.body.style.backgroundColor = bgColor;
+        }
+
+        // iOS getUserDefault3dValue 回调入口，iOS端调用 window.laya3dUserDefaultCallback(key, value)
+        window._userDefaultCallbacks = {};
+        window.laya3dUserDefaultCallback = function(key, value)
+        {
+            var cb = window._userDefaultCallbacks[key];
+            if(cb) { delete window._userDefaultCallbacks[key]; cb(value || null); }
+        };
+        window.onerror = function(message, source, lineno, colno, error) 
+        {
+           window.uploadLog('JS运行时错误yunxingshi:', message, source, lineno, colno, error);
+            // if(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.laya3dCallNativeMethod)
+            // {
+            //     window.webkit.messageHandlers.laya3dCallNativeMethod.postMessage({"code":200, "messageName":"JSLoadError", "src":source + "     " + "lineyunxingshi运行时:" + lineno + "     " + "col运行时:" + colno + "     " + "message:" + message + "     " + "error:" + (error ? error.stack : '')});
+            //     if(message.indexOf("WebGLShader") != -1)
+            //     {
+            //         Laya.Browser.window.webkit.messageHandlers.laya3dCallNativeMethod.postMessage({"code":200, "messageName":"LayaReload"});
+            //         return;
+            //     }
+            // }
+        };
+    </script>
+
+    <!-- Loading overlay -->
+    <div id="__loading_overlay__" style="position:fixed;top:0;left:0;width:100%;height:100%;z-index:9999;overflow:hidden;opacity:1;display:none;">
+        <style>
+            #__loading_bg__ {
+                position: absolute;
+                top: 0; left: 0;
+                width: 100%; height: 100%;
+                background-size: cover;
+                background-position: center;  /* 或 top center */
+                box-sizing: border-box;
+                z-index: 0;
+            }
+            /* #__loading_top__ {
+                position: absolute;
+                top: 0; left: 0;
+                width: 100%;
+                z-index: 2;
+                display: block;
+            } */
+            #__loading_car__ {
+                position: absolute;
+                top: 0;
+                left: 50%;
+                transform: translateX(-50%);
+                z-index: 2;
+                max-width: 100%;
+                visibility: hidden;
+                pointer-events: none;
+            }
+        </style>
+        <div id="__loading_bg__"></div>
+        <img id="__loading_car__" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" />
+    </div>
+    <script>
+        (function () {
+            window.hideLoading = function () {
+                window._loadingHidden = true;
+                var overlay = document.getElementById('__loading_overlay__');
+                if (!overlay) return;
+                if((window.Android && window.Android.laya3dCallNativeMethod))
+                {
+                    // 先隐藏车图，保留背景直到 WebGL 至少完成一帧绘制。
+                    var carImg = document.getElementById('__loading_car__');
+                    if(carImg) {
+                        carImg.style.display = 'none';
+                    }
+                    requestAnimationFrame(function() {
+                        requestAnimationFrame(function() {
+                            overlay.style.display = 'none';
+                        });
+                    });
+                    return;
+                }
+                
+                // 关键：渐隐前把body背景设为黑色
+                // overlay本身没有背景色，opacity降低后body的白色背景会穿透overlay，
+                // 视觉上就是"先变白再淡出"。把body设为黑色可彻底避免这个问题。
+                overlay.style.transition = 'opacity 600ms ease-in-out';
+                requestAnimationFrame(function() {
+                    overlay.style.opacity = '0';
+                    setTimeout(function () {
+                        overlay.style.display = 'none';
+                        //移除carImg的内容，避免在某些机型上出现残影
+                        var carImg = document.getElementById('__loading_car__');
+                        if(carImg) {
+                            carImg.src = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+                        }
+                    }, 500);
+                });
+            };
+            // distance固定时3D车CSS高度∝innerHeight，以A机型(innerHeight=708,carWidth=354)为基准
+            // target max-width = innerHeight × (354/708) = innerHeight × 0.5
+            var carImgEl = document.getElementById('__loading_car__');
+            if(carImgEl) {
+                var maxW = Math.round(window.innerHeight * 0.5);
+                carImgEl.style.maxWidth = maxW + 'px';
+                window.uploadLog('carImg maxWidth: innerH=' + window.innerHeight + ' maxW=' + maxW + ' innerW=' + window.innerWidth + ' DPR=' + window.devicePixelRatio);
+            }
+        })();
+    </script>
+    <script>
+        window.uploadLog('ua:' + navigator.userAgent);
+        window.uploadLog(" innerHeight:" + window.innerHeight + " screenHeight:" + window.screen.height + " DPR:" + window.devicePixelRatio);
+        //window.laya3dCallJSMethodLoading('{"cartype":"7X"}');
+     //    window.laya3dCallJSMethodLoading('{"carAppearence":{"carOrdersType":1,"carUrl":"https://zeekrlife-oss.zeekrlife.com/showcar/vehicle/5/76/Z005PC089_Z005PC097_Z005PC054.png?x-oss-process=image/resize,m_lfit,w_1170/format,webp/ignore-error,1","productList":["Z005PC001","Z005PC003","Z005PC079","Z005PC089","Z005PC097","Z005PC054","Z005PC024","Z005PC083","Z005PC099","Z005PC100"],"versionId":"76"},"cartype":"00726"}');
+        window.uploadLog('开始检测鸿蒙D3JSBridge111111222211111111dddddd');
+        if(!window.D3JSBridge) 
+        {
+            window.uploadLog('无D3JSBridge');
+        }
+        if(window.D3JSBridge && !window.D3JSBridge.laya3dCallNativeMethod) 
+        {
+            window.uploadLog('无D3JSBridge.laya3dCallNativeMethod');
+        }
+        if(window.Android && window.Android.laya3dCallNativeMethod)
+        {
+            //通知Android端 初始化完了
+            let payload = {"code":200, "messageName":"webInit"};
+            window.Android.laya3dCallNativeMethod(JSON.stringify(payload));
+        }
+        else if(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.laya3dCallNativeMethod)
+        {
+            let payload = {"code":200, "messageName":"webInit"};
+            window.webkit.messageHandlers.laya3dCallNativeMethod.postMessage(payload);
+        }
+        else if(window.D3JSBridge && window.D3JSBridge.laya3dCallNativeMethod) 
+        {
+            window.uploadLog('发送webInit22222');
+            window.D3JSBridge.laya3dCallNativeMethod("webInit");
+        }
+    </script>
+
+    <script>
+(function () {
+  const q = new URLSearchParams(location.search);
+  const color = q.get("bgColor") || "101827";
+  window.bgColor = color;
+  document.body.style.backgroundColor = "#" + color;
+  document.body.style.overflow = "hidden";
+})();
+</script><script type="text/javascript" src="libs/laya.core_b5d35beba36ca4cafd0217556724e9e9.js?v=20261202" onload="window.uploadLog('脚本加载成功: ' + this.src)" onerror="window.uploadLog('脚本加载失败: ' + this.src)"></script>
+    <script type="text/javascript" src="libs/laya.d3.js" onload="window.uploadLog('脚本加载成功: ' + this.src)" onerror="window.uploadLog('脚本加载失败: ' + this.src)"></script>
+    <script type="text/javascript" src="libs/laya.webgl_2D.js" onload="window.uploadLog('脚本加载成功: ' + this.src)" onerror="window.uploadLog('脚本加载失败: ' + this.src)"></script>
+    <script type="text/javascript" src="libs/laya.webgl_3D.js" onload="window.uploadLog('脚本加载成功: ' + this.src)" onerror="window.uploadLog('脚本加载失败: ' + this.src)"></script>
+    <script type="text/javascript" src="libs/laya.ui.js" onload="window.uploadLog('脚本加载成功: ' + this.src)" onerror="window.uploadLog('脚本加载失败: ' + this.src)"></script>
+    <script type="text/javascript" src="libs/laya.physics3D.js" onload="window.uploadLog('脚本加载成功: ' + this.src)" onerror="window.uploadLog('脚本加载失败: ' + this.src)"></script>
+    <script type="text/javascript" src="libs/laya.bullet.js" onload="window.uploadLog('脚本加载成功: ' + this.src)" onerror="window.uploadLog('脚本加载失败: ' + this.src)"></script>
+    <script type="text/javascript" src="js/laya-zip.js" onload="window.uploadLog('脚本加载成功: ' + this.src)" onerror="window.uploadLog('脚本加载失败: ' + this.src)"></script>
+    <script type="text/javascript" src="js/bundle_26401341826877d9c0dc3b17687e7db8.js?v=2.95" onload="window.uploadLog('Bundle加载成功: ' + this.src)" onerror="window.uploadLog('Bundle加载失败: ' + this.src)"></script>
+    <script type="text/javascript" src="js/index_b5f87482e6b16f42b334730fd2e6f6cd.js" onload="window.uploadLog('主入口脚本加载成功: ' + this.src)" onerror="window.uploadLog('主入口脚本加载失败: ' + this.src)"></script>
+</body>
+
+</html>
+
